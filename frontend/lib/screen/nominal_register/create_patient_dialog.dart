@@ -110,6 +110,9 @@ class _CreatePatientDialogState extends State<CreatePatientDialog> {
   final _fechaNacCtrl = TextEditingController();
 
   // ── Dirección de habitación del paciente ──
+  bool _esForaneo = false;
+  final _estadoProcCtrl = TextEditingController();
+  final _municipioProcCtrl = TextEditingController();
   String? _selectedSector;
   final _calleCtrl = TextEditingController();
   final _numeroCasaCtrl = TextEditingController();
@@ -192,6 +195,11 @@ class _CreatePatientDialogState extends State<CreatePatientDialog> {
         _estadoCivil = p.persona!.estadoCivil!;
 
       // Dirección
+      if (p.esForaneo) {
+        _esForaneo = true;
+        _estadoProcCtrl.text = p.estadoProcedencia ?? '';
+        _municipioProcCtrl.text = p.municipioProcedencia ?? '';
+      }
       final dir = p.direccion ?? '';
       if (dir.contains(' - Sector: ')) {
         final parts = dir.split(' - Sector: ');
@@ -260,6 +268,8 @@ class _CreatePatientDialogState extends State<CreatePatientDialog> {
     _calleCtrl.dispose();
     _numeroCasaCtrl.dispose();
     _puntoRefCtrl.dispose();
+    _estadoProcCtrl.dispose();
+    _municipioProcCtrl.dispose();
     _nom1RepCtrl.dispose();
     _nom2RepCtrl.dispose();
     _ape1RepCtrl.dispose();
@@ -383,7 +393,7 @@ class _CreatePatientDialogState extends State<CreatePatientDialog> {
       return;
     }
     _fechaNacimiento = parsedFecha;
-    if (_selectedSector == null) {
+    if (!_esForaneo && _selectedSector == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Por favor seleccione el sector / comunidad')),
       );
@@ -441,6 +451,9 @@ class _CreatePatientDialogState extends State<CreatePatientDialog> {
         antecedentesFamiliares: _antecedentesFamCtrl.text.trim().isNotEmpty
             ? _antecedentesFamCtrl.text.trim()
             : null,
+        esForaneo: _esForaneo,
+        municipioProcedencia: _esForaneo && _municipioProcCtrl.text.trim().isNotEmpty ? _municipioProcCtrl.text.trim() : null,
+        estadoProcedencia: _esForaneo && _estadoProcCtrl.text.trim().isNotEmpty ? _estadoProcCtrl.text.trim() : null,
       );
     } else {
       response = await _apiService.crearPaciente(
@@ -506,6 +519,9 @@ class _CreatePatientDialogState extends State<CreatePatientDialog> {
         antecedentesFamiliares: _antecedentesFamCtrl.text.trim().isNotEmpty
             ? _antecedentesFamCtrl.text.trim()
             : null,
+        esForaneo: _esForaneo,
+        municipioProcedencia: _esForaneo && _municipioProcCtrl.text.trim().isNotEmpty ? _municipioProcCtrl.text.trim() : null,
+        estadoProcedencia: _esForaneo && _estadoProcCtrl.text.trim().isNotEmpty ? _estadoProcCtrl.text.trim() : null,
       );
     }
 
@@ -804,22 +820,88 @@ class _CreatePatientDialogState extends State<CreatePatientDialog> {
                 _sectionHeader(Icons.home, 'Dirección de Habitación'),
                 const SizedBox(height: 12),
 
-                // Sector
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedSector,
-                  hint: const Text('Seleccionar Sector / Comunidad...'),
-                  decoration: const InputDecoration(
-                    labelText: 'Sector / Comunidad *',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.map_outlined),
+                // Toggle Paciente Foráneo
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _esForaneo ? Colors.deepPurple.shade50 : Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _esForaneo ? Colors.deepPurple.shade300 : Colors.grey.shade300,
+                    ),
                   ),
-                  items: _sectores
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                      .toList(),
-                  onChanged: (v) => setState(() => _selectedSector = v),
-                  validator: (v) => v == null ? 'Seleccione sector' : null,
+                  child: Row(
+                    children: [
+                      Icon(
+                        _esForaneo ? Icons.flight_takeoff : Icons.home_outlined,
+                        size: 20,
+                        color: _esForaneo ? Colors.deepPurple : Colors.grey.shade600,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '¿Paciente Foráneo? (De otro municipio, estado o país)',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: _esForaneo ? FontWeight.bold : FontWeight.w500,
+                            color: _esForaneo ? Colors.deepPurple.shade900 : const Color(0xFF334155),
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        value: _esForaneo,
+                        activeColor: Colors.deepPurple,
+                        onChanged: (val) {
+                          setState(() {
+                            _esForaneo = val;
+                            if (_esForaneo) _selectedSector = null;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
+
+                if (_esForaneo) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _field(
+                          _estadoProcCtrl,
+                          'Estado / Entidad Federal *',
+                          icon: Icons.map_outlined,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _field(
+                          _municipioProcCtrl,
+                          'Municipio / Ciudad de Origen *',
+                          icon: Icons.location_city_outlined,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ] else ...[
+                  // Sector
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedSector,
+                    hint: const Text('Seleccionar Sector / Comunidad...'),
+                    decoration: const InputDecoration(
+                      labelText: 'Sector / Comunidad *',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.map_outlined),
+                    ),
+                    items: _sectores
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedSector = v),
+                    validator: (v) => (!_esForaneo && v == null) ? 'Seleccione sector' : null,
+                  ),
+                  const SizedBox(height: 12),
+                ],
 
                 // Calle y Número de casa
                 Row(

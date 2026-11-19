@@ -124,6 +124,8 @@ const createPatient = async (req, res) => {
             // Clínicos
             peso, tipo_sangre, alergias, enfermedades_cronicas,
             vacunas, discapacidad, antecedentes_familiares,
+            // Foráneo / Procedencia
+            es_foraneo, municipio_procedencia, estado_procedencia, pais_procedencia,
             // Representante (para menores)
             cedula_representante, nombre1_rep, nombre2_rep, apellido1_rep, apellido2_rep,
             telefono_representante, parentesco_representante
@@ -245,7 +247,11 @@ const createPatient = async (req, res) => {
             enfermedades_cronicas: enfermedades_cronicas || null,
             vacunas: vacunas || null,
             discapacidad: discapacidad || null,
-            antecedentes_familiares: antecedentes_familiares || null
+            antecedentes_familiares: antecedentes_familiares || null,
+            es_foraneo: es_foraneo === true || es_foraneo === 'true' || false,
+            municipio_procedencia: municipio_procedencia ? municipio_procedencia.trim() : null,
+            estado_procedencia: estado_procedencia ? estado_procedencia.trim() : null,
+            pais_procedencia: pais_procedencia ? pais_procedencia.trim() : 'Venezuela'
         }, { transaction });
 
         await transaction.commit();
@@ -551,7 +557,8 @@ const updatePatientData = async (req, res) => {
             telefono, correo, direccion,
             calle, numero_casa, punto_referencia, sector, parroquia,
             peso, tipo_sangre, alergias, enfermedades_cronicas,
-            vacunas, discapacidad, antecedentes_familiares
+            vacunas, discapacidad, antecedentes_familiares,
+            es_foraneo, municipio_procedencia, estado_procedencia, pais_procedencia
         } = req.body;
 
         const paciente = await db.Paciente.findByPk(id, {
@@ -607,6 +614,10 @@ const updatePatientData = async (req, res) => {
         if (vacunas !== undefined) clinicosUpdates.vacunas = vacunas;
         if (discapacidad !== undefined) clinicosUpdates.discapacidad = discapacidad;
         if (antecedentes_familiares !== undefined) clinicosUpdates.antecedentes_familiares = antecedentes_familiares;
+        if (es_foraneo !== undefined) clinicosUpdates.es_foraneo = es_foraneo === true || es_foraneo === 'true';
+        if (municipio_procedencia !== undefined) clinicosUpdates.municipio_procedencia = municipio_procedencia ? municipio_procedencia.trim() : null;
+        if (estado_procedencia !== undefined) clinicosUpdates.estado_procedencia = estado_procedencia ? estado_procedencia.trim() : null;
+        if (pais_procedencia !== undefined) clinicosUpdates.pais_procedencia = pais_procedencia ? pais_procedencia.trim() : 'Venezuela';
 
         if (Object.keys(clinicosUpdates).length > 0) {
             await paciente.update(clinicosUpdates, { transaction });
@@ -755,7 +766,12 @@ const createPatientRapido = async (req, res) => {
             enfermedades_cronicas,
             vacunas,
             discapacidad,
-            antecedentes_familiares
+            antecedentes_familiares,
+            // Foráneo / Procedencia
+            es_foraneo,
+            municipio_procedencia,
+            estado_procedencia,
+            pais_procedencia
         } = req.body;
 
         if (!nombre1 || !apellido1 || !sexo) {
@@ -916,7 +932,11 @@ const createPatientRapido = async (req, res) => {
             alergias: alergias && alergias.trim() ? alergias.trim() : null,
             enfermedades_cronicas: enfermedades_cronicas && enfermedades_cronicas.trim() ? enfermedades_cronicas.trim() : null,
             discapacidad: discapacidad && discapacidad.trim() ? discapacidad.trim() : null,
-            antecedentes_familiares: antecedentes_familiares && antecedentes_familiares.trim() ? antecedentes_familiares.trim() : null
+            antecedentes_familiares: antecedentes_familiares && antecedentes_familiares.trim() ? antecedentes_familiares.trim() : null,
+            es_foraneo: es_foraneo === true || es_foraneo === 'true' || false,
+            municipio_procedencia: municipio_procedencia && municipio_procedencia.trim() ? municipio_procedencia.trim() : null,
+            estado_procedencia: estado_procedencia && estado_procedencia.trim() ? estado_procedencia.trim() : null,
+            pais_procedencia: pais_procedencia && pais_procedencia.trim() ? pais_procedencia.trim() : 'Venezuela'
         }, { transaction });
 
         await transaction.commit();

@@ -690,6 +690,10 @@ class _JornadaDiariaScreenState extends State<JornadaDiariaScreen> {
       'telefono': _selectedPaciente!.telefono ?? '',
       'correo': _selectedPaciente!.correo,
       'direccion': _selectedPaciente!.direccion ?? '',
+      'es_foraneo': _selectedPaciente!.esForaneo,
+      'municipio_procedencia': _selectedPaciente!.municipioProcedencia,
+      'estado_procedencia': _selectedPaciente!.estadoProcedencia,
+      'pais_procedencia': _selectedPaciente!.paisProcedencia,
       'peso': pesoVal,
     };
 
@@ -1920,9 +1924,28 @@ class _JornadaDiariaScreenState extends State<JornadaDiariaScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            p.nombreCompleto,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF0F172A)),
+                          Row(
+                            children: [
+                              Text(
+                                p.nombreCompleto,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF0F172A)),
+                              ),
+                              if (p.esForaneo) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.deepPurple.shade50,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: Colors.deepPurple.shade200),
+                                  ),
+                                  child: Text(
+                                    '✈ FORÁNEO (${p.ubicacionOProcedencia})',
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.deepPurple.shade700),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Text(

@@ -197,10 +197,14 @@ class _ListPatientsState extends State<ListPatients> {
 
     // 2. Filtro de sector
     if (_filtroSector != null && _filtroSector!.isNotEmpty && _filtroSector != 'todos') {
-      result = result.where((p) {
-        final dir = (p.direccionCompleta ?? '').toLowerCase();
-        return dir.contains(_filtroSector!.toLowerCase());
-      }).toList();
+      if (_filtroSector == 'FORANEO') {
+        result = result.where((p) => p.esForaneo).toList();
+      } else {
+        result = result.where((p) {
+          final dir = (p.direccionCompleta ?? '').toLowerCase();
+          return dir.contains(_filtroSector!.toLowerCase());
+        }).toList();
+      }
     }
 
     // 3. Filtro de sexo
@@ -664,6 +668,10 @@ class _ListPatientsState extends State<ListPatients> {
             ),
             items: [
               const DropdownMenuItem(value: 'todos', child: Text('Todos los sectores')),
+              const DropdownMenuItem(
+                value: 'FORANEO',
+                child: Text('✈ Pacientes Foráneos', style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+              ),
               ..._sectoresGuanipa.map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))),
             ],
             onChanged: (v) {
@@ -998,12 +1006,38 @@ class _ListPatientsState extends State<ListPatients> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                direccion,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF334155)),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 2,
-              ),
+              if (p.esForaneo) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  margin: const EdgeInsets.only(bottom: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.deepPurple.shade50,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Colors.deepPurple.shade200),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.flight_takeoff, size: 10, color: Colors.deepPurple),
+                      SizedBox(width: 4),
+                      Text('FORÁNEO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+                    ],
+                  ),
+                ),
+                Text(
+                  p.ubicacionOProcedencia,
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                ),
+              ] else ...[
+                Text(
+                  direccion,
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF334155)),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                ),
+              ],
             ],
           ),
         ),

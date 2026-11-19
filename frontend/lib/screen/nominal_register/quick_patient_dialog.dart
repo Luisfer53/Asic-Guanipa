@@ -153,6 +153,12 @@ class _QuickPatientDialogState extends State<QuickPatientDialog>
   final _numeroCasaCtrl = TextEditingController();
   final _puntoRefCtrl = TextEditingController();
 
+  // ─── Procedencia (Paciente Foráneo) ────────────────────────────────────────
+  bool _esForaneo = false;
+  final _estadoProcCtrl = TextEditingController();
+  final _municipioProcCtrl = TextEditingController();
+  final _paisProcCtrl = TextEditingController(text: 'Venezuela');
+
   // ─── Datos clínicos opcionales ───────────────────────────────────────────
   bool _mostrarDatosClinicos = false;
   final _pesoCtrl = TextEditingController();
@@ -204,6 +210,9 @@ class _QuickPatientDialogState extends State<QuickPatientDialog>
     _calleCtrl.dispose();
     _numeroCasaCtrl.dispose();
     _puntoRefCtrl.dispose();
+    _estadoProcCtrl.dispose();
+    _municipioProcCtrl.dispose();
+    _paisProcCtrl.dispose();
     _pesoCtrl.dispose();
     _alergiasCtrl.dispose();
     _enfermedadesCronicasCtrl.dispose();
@@ -406,6 +415,10 @@ class _QuickPatientDialogState extends State<QuickPatientDialog>
       vacunas: _vacunasPreviasCtrl.text.trim().isNotEmpty ? _vacunasPreviasCtrl.text.trim() : null,
       discapacidad: _discapacidadCtrl.text.trim().isNotEmpty ? _discapacidadCtrl.text.trim() : null,
       antecedentesFamiliares: _antecedentesFamiliaresCtrl.text.trim().isNotEmpty ? _antecedentesFamiliaresCtrl.text.trim() : null,
+      esForaneo: _esForaneo,
+      municipioProcedencia: _esForaneo && _municipioProcCtrl.text.trim().isNotEmpty ? _municipioProcCtrl.text.trim() : null,
+      estadoProcedencia: _esForaneo && _estadoProcCtrl.text.trim().isNotEmpty ? _estadoProcCtrl.text.trim() : null,
+      paisProcedencia: _esForaneo && _paisProcCtrl.text.trim().isNotEmpty ? _paisProcCtrl.text.trim() : 'Venezuela',
     );
 
     if (!mounted) return;
@@ -1183,24 +1196,128 @@ class _QuickPatientDialogState extends State<QuickPatientDialog>
             ],
           ),
           const SizedBox(height: 12),
-          // Fila: Parroquia y Sector
-          if (isMobile)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // ── Toggle Paciente Foráneo ──
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: _esForaneo ? Colors.deepPurple.shade50 : Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _esForaneo ? Colors.deepPurple.shade300 : const Color(0xFFCBD5E1),
+              ),
+            ),
+            child: Row(
               children: [
-                parroquiaDropdown,
-                const SizedBox(height: 10),
-                sectorDropdown,
-              ],
-            )
-          else
-            Row(
-              children: [
-                Expanded(flex: 1, child: parroquiaDropdown),
-                const SizedBox(width: 10),
-                Expanded(flex: 1, child: sectorDropdown),
+                Icon(
+                  _esForaneo ? Icons.flight_takeoff : Icons.home_outlined,
+                  size: 18,
+                  color: _esForaneo ? Colors.deepPurple : Colors.grey.shade600,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '¿Paciente Foráneo? (De otro municipio, estado o país)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: _esForaneo ? FontWeight.bold : FontWeight.w500,
+                      color: _esForaneo ? Colors.deepPurple.shade900 : const Color(0xFF334155),
+                    ),
+                  ),
+                ),
+                Switch(
+                  value: _esForaneo,
+                  activeColor: Colors.deepPurple,
+                  onChanged: (val) {
+                    setState(() {
+                      _esForaneo = val;
+                      if (_esForaneo) {
+                        _sectorSeleccionado = null;
+                        _parroquiaSeleccionada = null;
+                      }
+                    });
+                  },
+                ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          // Campos según condición foráneo
+          if (_esForaneo) ...[
+            if (isMobile)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _label('Estado / Entidad Federal de Origen *'),
+                  const SizedBox(height: 6),
+                  _inputField(
+                    ctrl: _estadoProcCtrl,
+                    hint: 'Ej: Monagas, Bolívar, Anzoátegui...',
+                    prefixIcon: Icons.map_outlined,
+                  ),
+                  const SizedBox(height: 10),
+                  _label('Municipio / Ciudad de Procedencia *'),
+                  const SizedBox(height: 6),
+                  _inputField(
+                    ctrl: _municipioProcCtrl,
+                    hint: 'Ej: Maturín, Ciudad Bolívar, Cantaura...',
+                    prefixIcon: Icons.location_city_outlined,
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _label('Estado / Entidad Federal *'),
+                        const SizedBox(height: 6),
+                        _inputField(
+                          ctrl: _estadoProcCtrl,
+                          hint: 'Ej: Monagas, Bolívar...',
+                          prefixIcon: Icons.map_outlined,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _label('Municipio / Ciudad de Origen *'),
+                        const SizedBox(height: 6),
+                        _inputField(
+                          ctrl: _municipioProcCtrl,
+                          hint: 'Ej: Maturín, Cantaura...',
+                          prefixIcon: Icons.location_city_outlined,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+          ] else ...[
+            // Fila: Parroquia y Sector locales de Guanipa
+            if (isMobile)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  parroquiaDropdown,
+                  const SizedBox(height: 10),
+                  sectorDropdown,
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(flex: 1, child: parroquiaDropdown),
+                  const SizedBox(width: 10),
+                  Expanded(flex: 1, child: sectorDropdown),
+                ],
+              ),
+          ],
           const SizedBox(height: 10),
           // Fila: Calle y Casa
           if (isMobile)

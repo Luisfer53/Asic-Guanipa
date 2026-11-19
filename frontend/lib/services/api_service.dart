@@ -403,6 +403,11 @@ class ApiService {
     String? vacunas,
     String? discapacidad,
     String? antecedentesFamiliares,
+    // Foráneo / Procedencia
+    bool esForaneo = false,
+    String? municipioProcedencia,
+    String? estadoProcedencia,
+    String? paisProcedencia,
   }) async {
     final token = await getToken();
     if (token == null) {
@@ -457,6 +462,10 @@ class ApiService {
           'vacunas': vacunas,
           'discapacidad': discapacidad,
           'antecedentes_familiares': antecedentesFamiliares,
+          'es_foraneo': esForaneo,
+          'municipio_procedencia': municipioProcedencia,
+          'estado_procedencia': estadoProcedencia,
+          'pais_procedencia': paisProcedencia,
         }),
       );
 
@@ -1518,6 +1527,11 @@ class ApiService {
     String? vacunas,
     String? discapacidad,
     String? antecedentesFamiliares,
+    // Foráneo / Procedencia
+    bool esForaneo = false,
+    String? municipioProcedencia,
+    String? estadoProcedencia,
+    String? paisProcedencia,
   }) async {
     final token = await getToken();
     try {
@@ -1562,6 +1576,10 @@ class ApiService {
           'vacunas': vacunas,
           'discapacidad': discapacidad,
           'antecedentes_familiares': antecedentesFamiliares,
+          'es_foraneo': esForaneo,
+          'municipio_procedencia': municipioProcedencia,
+          'estado_procedencia': estadoProcedencia,
+          'pais_procedencia': paisProcedencia,
         }),
       );
       return json.decode(response.body);
@@ -1601,6 +1619,11 @@ class ApiService {
     String? vacunas,
     String? discapacidad,
     String? antecedentesFamiliares,
+    // Foráneo / Procedencia
+    bool esForaneo = false,
+    String? municipioProcedencia,
+    String? estadoProcedencia,
+    String? paisProcedencia,
   }) async {
     final token = await getToken();
     try {
@@ -1639,6 +1662,10 @@ class ApiService {
           if (vacunas != null && vacunas.isNotEmpty) 'vacunas': vacunas,
           if (discapacidad != null && discapacidad.isNotEmpty) 'discapacidad': discapacidad,
           if (antecedentesFamiliares != null && antecedentesFamiliares.isNotEmpty) 'antecedentes_familiares': antecedentesFamiliares,
+          'es_foraneo': esForaneo,
+          if (municipioProcedencia != null && municipioProcedencia.isNotEmpty) 'municipio_procedencia': municipioProcedencia,
+          if (estadoProcedencia != null && estadoProcedencia.isNotEmpty) 'estado_procedencia': estadoProcedencia,
+          if (paisProcedencia != null && paisProcedencia.isNotEmpty) 'pais_procedencia': paisProcedencia,
         }),
       );
       return json.decode(response.body);
@@ -1664,6 +1691,11 @@ class ApiService {
     String? vacunas,
     String? discapacidad,
     String? antecedentesFamiliares,
+    // Foráneo / Procedencia
+    bool esForaneo = false,
+    String? municipioProcedencia,
+    String? estadoProcedencia,
+    String? paisProcedencia,
   }) async {
     final token = await getToken();
     try {
@@ -1682,6 +1714,10 @@ class ApiService {
       if (vacunas != null) body['vacunas'] = vacunas;
       if (discapacidad != null) body['discapacidad'] = discapacidad;
       if (antecedentesFamiliares != null) body['antecedentes_familiares'] = antecedentesFamiliares;
+      body['es_foraneo'] = esForaneo;
+      if (municipioProcedencia != null) body['municipio_procedencia'] = municipioProcedencia;
+      if (estadoProcedencia != null) body['estado_procedencia'] = estadoProcedencia;
+      if (paisProcedencia != null) body['pais_procedencia'] = paisProcedencia;
 
       final response = await http.put(
         Uri.parse('$baseUrl/pacientes/datos/$idPaciente'),

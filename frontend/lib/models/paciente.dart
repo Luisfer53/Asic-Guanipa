@@ -198,6 +198,10 @@ class Paciente {
   final String? vacunas;
   final String? discapacidad;
   final String? antecedentesFamiliares;
+  final bool esForaneo;
+  final String? municipioProcedencia;
+  final String? estadoProcedencia;
+  final String? paisProcedencia;
 
   Paciente({
     required this.idPaciente,
@@ -214,6 +218,10 @@ class Paciente {
     this.vacunas,
     this.discapacidad,
     this.antecedentesFamiliares,
+    this.esForaneo = false,
+    this.municipioProcedencia,
+    this.estadoProcedencia,
+    this.paisProcedencia,
   });
 
   // Getters de compatibilidad con código Flutter anterior
@@ -269,6 +277,19 @@ class Paciente {
 
   String? get direccionCompleta => direccion;
 
+  // Procedencia o ubicación formateada (resalta si es foráneo)
+  String get ubicacionOProcedencia {
+    if (esForaneo) {
+      final parts = [
+        municipioProcedencia != null && municipioProcedencia!.isNotEmpty ? 'Mpio. $municipioProcedencia' : null,
+        estadoProcedencia != null && estadoProcedencia!.isNotEmpty ? 'Edo. $estadoProcedencia' : null,
+        paisProcedencia != null && paisProcedencia!.isNotEmpty && paisProcedencia != 'Venezuela' ? paisProcedencia : null,
+      ].whereType<String>().toList();
+      return parts.isNotEmpty ? parts.join(', ') : 'Foráneo (Sin detalles)';
+    }
+    return direccionCompleta ?? 'Sin dirección especificada';
+  }
+
   // Nombre completo del paciente
   String get nombreCompleto {
     return [
@@ -308,6 +329,10 @@ class Paciente {
       vacunas: json['vacunas'],
       discapacidad: json['discapacidad'],
       antecedentesFamiliares: json['antecedentes_familiares'],
+      esForaneo: json['es_foraneo'] == true || json['es_foraneo'] == 1 || json['es_foraneo'] == 'true',
+      municipioProcedencia: json['municipio_procedencia'],
+      estadoProcedencia: json['estado_procedencia'],
+      paisProcedencia: json['pais_procedencia'],
     );
   }
 }

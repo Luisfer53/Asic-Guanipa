@@ -67,11 +67,27 @@ exports.registrarCompleto = async (req, res) => {
         }
 
         // Si no existe paciente para esa persona, crearlo
+        const esForaneo = personaData.es_foraneo || atencion.es_foraneo || req.body.es_foraneo || false;
+        const munProc = personaData.municipio_procedencia || atencion.municipio_procedencia || req.body.municipio_procedencia || null;
+        const estProc = personaData.estado_procedencia || atencion.estado_procedencia || req.body.estado_procedencia || null;
+        const paisProc = personaData.pais_procedencia || atencion.pais_procedencia || req.body.pais_procedencia || 'Venezuela';
+
         if (!pacienteRecord) {
             pacienteRecord = await db.Paciente.create({
                 id_persona: personaRecord.id_persona,
                 fecha_registro: new Date(),
-                peso: atencion.peso_kg || (vacunaciones && vacunaciones[0] && vacunaciones[0].peso) || null
+                peso: atencion.peso_kg || (vacunaciones && vacunaciones[0] && vacunaciones[0].peso) || null,
+                es_foraneo: esForaneo === true || esForaneo === 'true' || false,
+                municipio_procedencia: munProc && typeof munProc === 'string' ? munProc.trim() : null,
+                estado_procedencia: estProc && typeof estProc === 'string' ? estProc.trim() : null,
+                pais_procedencia: paisProc && typeof paisProc === 'string' ? paisProc.trim() : 'Venezuela'
+            }, { transaction: t });
+        } else if (esForaneo) {
+            await pacienteRecord.update({
+                es_foraneo: true,
+                municipio_procedencia: munProc && typeof munProc === 'string' ? munProc.trim() : pacienteRecord.municipio_procedencia,
+                estado_procedencia: estProc && typeof estProc === 'string' ? estProc.trim() : pacienteRecord.estado_procedencia,
+                pais_procedencia: paisProc && typeof paisProc === 'string' ? paisProc.trim() : pacienteRecord.pais_procedencia
             }, { transaction: t });
         }
 

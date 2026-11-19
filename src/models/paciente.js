@@ -88,6 +88,29 @@ module.exports = (sequelize, DataTypes) => {
         antecedentes_familiares: {
             type: DataTypes.TEXT,
             allowNull: true
+        },
+        // ── Paciente foráneo ─────────────────────────────────────────────
+        es_foraneo: {
+            type: DataTypes.BOOLEAN,
+            allowNull: true,
+            defaultValue: false,
+            comment: 'true si el paciente es de otro municipio, estado o país'
+        },
+        municipio_procedencia: {
+            type: DataTypes.STRING(100),
+            allowNull: true,
+            comment: 'Municipio de origen del paciente foráneo'
+        },
+        estado_procedencia: {
+            type: DataTypes.STRING(100),
+            allowNull: true,
+            comment: 'Estado venezolano o país de origen'
+        },
+        pais_procedencia: {
+            type: DataTypes.STRING(80),
+            allowNull: true,
+            defaultValue: 'Venezuela',
+            comment: 'País de origen (para extranjeros)'
         }
     }, {
         sequelize,

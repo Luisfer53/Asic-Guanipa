@@ -280,6 +280,10 @@ class _ConsultaMedicaScreenState extends State<ConsultaMedicaScreen> {
       'telefono': _selectedPaciente!.telefono ?? '',
       'correo': _selectedPaciente!.correo,
       'direccion': _selectedPaciente!.direccion ?? '',
+      'es_foraneo': _selectedPaciente!.esForaneo,
+      'municipio_procedencia': _selectedPaciente!.municipioProcedencia,
+      'estado_procedencia': _selectedPaciente!.estadoProcedencia,
+      'pais_procedencia': _selectedPaciente!.paisProcedencia,
       'peso': pesoVal,
     };
 
@@ -801,9 +805,28 @@ class _ConsultaMedicaScreenState extends State<ConsultaMedicaScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    p.nombreCompleto,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
+                  Row(
+                    children: [
+                      Text(
+                        p.nombreCompleto,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
+                      ),
+                      if (p.esForaneo) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.deepPurple.shade50,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.deepPurple.shade200),
+                          ),
+                          child: Text(
+                            '✈ FORÁNEO (${p.ubicacionOProcedencia})',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.deepPurple.shade700),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(
