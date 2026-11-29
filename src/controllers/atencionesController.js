@@ -107,8 +107,8 @@ exports.registrarCompleto = async (req, res) => {
             if (!op) {
                 throw new Error(`La jornada seleccionada (ID ${atencion.id_operativo}) no existe.`);
             }
-            if (['finalizada', 'cancelada'].includes(op.estado)) {
-                throw new Error(`La jornada "${op.nombre_operativo}" se encuentra ${op.estado}. No se pueden registrar más atenciones en ella.`);
+            if (['en_recepcion', 'finalizada', 'cancelada'].includes(op.estado)) {
+                throw new Error(`La jornada "${op.nombre_operativo}" se encuentra en estado "${op.estado}". No se pueden registrar más atenciones en ella.`);
             }
 
             // Validar que el usuario que registra sea el responsable o un participante asignado
@@ -546,10 +546,10 @@ exports.cambiarEstadoOperativo = async (req, res) => {
     const t = await sequelize.transaction();
     try {
         const { id } = req.params;
-        const { estado } = req.body; // 'activa', 'finalizada', 'cancelada', 'planificada'
+        const { estado } = req.body; // 'planificada', 'activa', 'en_recepcion', 'finalizada', 'cancelada'
 
-        if (!['planificada', 'activa', 'finalizada', 'cancelada'].includes(estado)) {
-            throw new Error('Estado inválido. Valores permitidos: planificada, activa, finalizada, cancelada');
+        if (!['planificada', 'activa', 'en_recepcion', 'finalizada', 'cancelada'].includes(estado)) {
+            throw new Error('Estado inválido. Valores permitidos: planificada, activa, en_recepcion, finalizada, cancelada');
         }
 
         const op = await OperativoSalud.findByPk(id, {
@@ -561,7 +561,8 @@ exports.cambiarEstadoOperativo = async (req, res) => {
             throw new Error('Jornada/Operativo no encontrado');
         }
 
-        // Si se finaliza o cancela, liberar remanentes del stock reservado al inventario general
+        // Si se cancela directamente (o finaliza por vía legacy), liberar remanentes del stock reservado al inventario general
+        // NOTA: Si pasa a 'en_recepcion', NO se libera el stock todavía; se mantiene bloqueado hasta el conteo físico en almacén.
         if (['finalizada', 'cancelada'].includes(estado) && op.estado !== estado) {
             if (op.stockBloqueado && op.stockBloqueado.length > 0) {
                 for (const item of op.stockBloqueado) {
@@ -579,7 +580,7 @@ exports.cambiarEstadoOperativo = async (req, res) => {
 
         await op.update({
             estado,
-            fecha_fin: ['finalizada', 'cancelada'].includes(estado) ? new Date() : op.fecha_fin
+            fecha_fin: ['en_recepcion', 'finalizada', 'cancelada'].includes(estado) ? new Date() : op.fecha_fin
         }, { transaction: t });
 
         await t.commit();
@@ -595,6 +596,197 @@ exports.cambiarEstadoOperativo = async (req, res) => {
     } catch (err) {
         await t.rollback();
         res.status(400).json({ success: false, message: err.message });
+    }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONCILIACIÓN FÍSICA Y RETORNO DE JORNADA (RECEPCIÓN DE ALMACÉN)
+// ─────────────────────────────────────────────────────────────────────────────
+exports.conciliarYFinalizarOperativo = async (req, res) => {
+    const t = await sequelize.transaction();
+    try {
+        const { id } = req.params;
+        const { items, observaciones_generales, metodo_disposicion_descartes } = req.body;
+
+        const op = await OperativoSalud.findByPk(id, {
+            include: [{
+                model: OperativoStock,
+                as: 'stockBloqueado',
+                include: [{
+                    model: LoteInsumo,
+                    as: 'lote',
+                    include: [{ model: ArticuloMedico, as: 'articulo' }]
+                }]
+            }],
+            transaction: t
+        });
+
+        if (!op) {
+            await t.rollback();
+            return res.status(404).json({ success: false, message: 'Jornada no encontrada' });
+        }
+
+        if (op.estado === 'finalizada') {
+            await t.rollback();
+            return res.status(400).json({ success: false, message: 'Esta jornada ya fue conciliada y finalizada anteriormente' });
+        }
+
+        // Validar permisos: Admin, Inventario o Responsable del operativo
+        const roles = (req.user?.roles || []).map(r => typeof r === 'string' ? r.toLowerCase() : (r.nombre_rol || '').toLowerCase());
+        const esAdminOInventario = roles.some(r => r.includes('admin') || r.includes('inventario'));
+        const usuarioActual = (req.user?.username || req.user?.nombre_usuario || '').toLowerCase().trim();
+        const esResponsable = op.responsable && op.responsable.toLowerCase().trim() === usuarioActual;
+
+        if (!esAdminOInventario && !esResponsable) {
+            await t.rollback();
+            return res.status(403).json({
+                success: false,
+                message: 'Acceso denegado: Se requiere rol de Administrador, Inventario o ser el Responsable asignado para verificar el retorno de la jornada'
+            });
+        }
+
+        const actaNumero = `ACTA-RET-${op.id_operativo}-${Date.now().toString().slice(-6)}`;
+        const actaDescarteNumero = `ACTA-DESC-JRN-${op.id_operativo}-${Date.now().toString().slice(-6)}`;
+        let totalDevueltoBueno = 0;
+        let totalDescartes = 0;
+        let totalFaltantes = 0;
+        let equiposDefectuosos = 0;
+
+        const itemsMap = new Map();
+        if (items && Array.isArray(items)) {
+            items.forEach(it => {
+                const key = it.id_operativo_stock || it.id_lote_insumo;
+                if (key) itemsMap.set(Number(key), it);
+            });
+        }
+
+        for (const stockItem of op.stockBloqueado) {
+            const inputData = itemsMap.get(Number(stockItem.id_operativo_stock)) || itemsMap.get(Number(stockItem.id_lote_insumo));
+            const lote = stockItem.lote;
+            const remanenteTeorico = Math.max(0, stockItem.cantidad_remanente);
+
+            // Valores ingresados en la mesa de recepción
+            const devueltoBueno = inputData !== undefined
+                ? Math.max(0, parseInt(inputData.cantidad_devuelta_buena || 0, 10))
+                : remanenteTeorico;
+            const descartes = inputData !== undefined
+                ? Math.max(0, parseInt(inputData.cantidad_descarte || 0, 10))
+                : 0;
+            const faltantes = inputData !== undefined
+                ? Math.max(0, parseInt(inputData.cantidad_faltante || 0, 10))
+                : 0;
+            const estadoEquipo = inputData?.estado_equipo || 'no_aplica';
+            const obsItem = inputData?.observaciones_retorno || inputData?.observaciones || null;
+
+            totalDevueltoBueno += devueltoBueno;
+            totalDescartes += descartes;
+            totalFaltantes += faltantes;
+            if (estadoEquipo === 'defectuoso') equiposDefectuosos++;
+
+            if (lote) {
+                // 1. Lo que sale de la reserva de la jornada: lo devuelto sano + descartes + faltantes
+                const sumaLiberarReserva = devueltoBueno + descartes + faltantes;
+                const nuevoReservado = Math.max(0, (lote.stock_reservado || 0) - sumaLiberarReserva);
+
+                // 2. Descartes (vacunas rotas, pérdida de frío, ampollas quebradas):
+                // Se descuentan de stock_actual porque ya no existen físicamente en inventario útil
+                let nuevoStockActual = lote.stock_actual;
+
+                if (descartes > 0) {
+                    nuevoStockActual = Math.max(0, nuevoStockActual - descartes);
+                    // Crear movimiento oficial de Descarte en el Kárdex (RF-10)
+                    await MovimientoInventario.create({
+                        id_lote_insumo: lote.id_lote_insumo,
+                        id_centro: lote.id_centro || op.id_centro_organizador || 1,
+                        tipo_movimiento: 'Descarte',
+                        cantidad: descartes,
+                        numero_acta_descarte: actaDescarteNumero,
+                        justificacion: `Descarte de biológico/insumo en retorno de Jornada "${op.nombre_operativo}". Motivo: ${obsItem || 'Avería o pérdida de cadena de frío en campo'}`,
+                        fecha_movimiento: new Date()
+                    }, { transaction: t });
+                }
+
+                // 3. Faltantes (pérdidas / no justificados):
+                // Se descuentan de stock_actual con asentamiento en Kárdex
+                if (faltantes > 0) {
+                    nuevoStockActual = Math.max(0, nuevoStockActual - faltantes);
+                    await MovimientoInventario.create({
+                        id_lote_insumo: lote.id_lote_insumo,
+                        id_centro: lote.id_centro || op.id_centro_organizador || 1,
+                        tipo_movimiento: 'Salida',
+                        cantidad: faltantes,
+                        justificacion: `Merma/Faltante en retorno de Jornada "${op.nombre_operativo}". Observación: ${obsItem || 'No devuelto al almacén'}`,
+                        fecha_movimiento: new Date()
+                    }, { transaction: t });
+                }
+
+                // 4. Equipo Médico defectuoso/averiado
+                if (estadoEquipo === 'defectuoso') {
+                    await MovimientoInventario.create({
+                        id_lote_insumo: lote.id_lote_insumo,
+                        id_centro: lote.id_centro || op.id_centro_organizador || 1,
+                        tipo_movimiento: 'Ajuste',
+                        cantidad: devueltoBueno,
+                        justificacion: `Equipo retornado DEFECTUOSO de Jornada "${op.nombre_operativo}". Novedad: ${obsItem || 'Dañado en transporte/uso, requiere revisión técnica'}`,
+                        fecha_movimiento: new Date()
+                    }, { transaction: t });
+                }
+
+                await lote.update({
+                    stock_reservado: nuevoReservado,
+                    stock_actual: nuevoStockActual
+                }, { transaction: t });
+            }
+
+            // Actualizar el renglón de OperativoStock
+            await stockItem.update({
+                cantidad_devuelta_buena: devueltoBueno,
+                cantidad_descarte: descartes,
+                cantidad_faltante: faltantes,
+                estado_equipo: estadoEquipo,
+                observaciones_retorno: obsItem,
+                cantidad_remanente: 0
+            }, { transaction: t });
+        }
+
+        // Actualizar la jornada a 'finalizada' con datos de recepción
+        await op.update({
+            estado: 'finalizada',
+            fecha_fin: new Date(),
+            fecha_retorno: new Date(),
+            id_usuario_recibe: req.user?.id || req.user?.id_serial || 1,
+            nombre_usuario_recibe: req.user?.nombre_usuario || req.user?.username || 'sistema',
+            acta_retorno_numero: actaNumero,
+            observaciones_retorno: observaciones_generales || null
+        }, { transaction: t });
+
+        await t.commit();
+
+        await logAction(
+            req.user?.nombre_usuario || req.user?.username || 'sistema',
+            `Recepción física de jornada #${id} (${op.nombre_operativo}): ${totalDevueltoBueno} sanos, ${totalDescartes} descartes, ${totalFaltantes} faltantes`,
+            'operativos_salud',
+            { id_operativo: id, acta_retorno_numero: actaNumero, totalDevueltoBueno, totalDescartes, totalFaltantes, equiposDefectuosos }
+        );
+
+        res.json({
+            success: true,
+            message: `Recepción y conciliación completada con éxito. Acta #${actaNumero}`,
+            data: {
+                acta_retorno_numero: actaNumero,
+                acta_descarte_numero: totalDescartes > 0 ? actaDescarteNumero : null,
+                total_devuelto_bueno: totalDevueltoBueno,
+                total_descartes: totalDescartes,
+                total_faltantes: totalFaltantes,
+                equipos_defectuosos: equiposDefectuosos,
+                operativo: op
+            }
+        });
+
+    } catch (err) {
+        await t.rollback();
+        console.error('Error al conciliar retorno de operativo:', err);
+        res.status(400).json({ success: false, message: err.message || 'Error al procesar el retorno de la jornada' });
     }
 };
 

@@ -11,6 +11,7 @@ router.post('/atenciones/operativos', [verifyToken, isMedicoOrAdmin], atenciones
 router.get('/atenciones/operativos', [verifyToken], atencionesController.listarOperativos);
 router.put('/atenciones/operativos/:id', [verifyToken, isMedicoOrAdmin], atencionesController.actualizarOperativo);
 router.put('/atenciones/operativos/:id/estado', [verifyToken, isMedicoOrAdmin], atencionesController.cambiarEstadoOperativo);
+router.post('/atenciones/operativos/:id/conciliar-retorno', [verifyToken], atencionesController.conciliarYFinalizarOperativo);
 router.delete('/atenciones/operativos/:id', [verifyToken, isMedicoOrAdmin], atencionesController.eliminarOperativo);
 
 // Personal Disponible para Jornadas / Inmunizaciones

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:asis_guanipa_frontend/services/api_service.dart';
 import 'crear_jornada_dialog.dart';
+import 'acta_recepcion_jornada_dialog.dart';
 
 class GestionarJornadasDialog extends StatefulWidget {
   final Map<String, dynamic>? jornadaActivaActual;
@@ -62,20 +63,29 @@ class _GestionarJornadasDialogState extends State<GestionarJornadasDialog> {
   }
 
   Future<void> _cambiarEstado(int id, String nuevoEstado) async {
+    String titulo = '¿Cambiar Estado?';
+    String mensaje = '¿Desea cambiar el estado a "$nuevoEstado"?';
+
+    if (nuevoEstado == 'en_recepcion') {
+      titulo = '¿Cerrar Campo y Pasar a Recepción?';
+      mensaje = 'Se finalizará la atención de pacientes en campo para esta jornada. '
+          'El personal retornará al CDI para realizar la verificación física de insumos, '
+          'descartes y estado de equipos en la mesa de recepción antes de devolver el stock.';
+    } else if (nuevoEstado == 'activa') {
+      titulo = '¿Iniciar Jornada?';
+      mensaje = 'La jornada pasará a estar activa para registrar atenciones y consumos clínicos.';
+    }
+
     final conf = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(nuevoEstado == 'finalizada' ? '¿Finalizar Jornada?' : '¿Cambiar Estado?'),
-        content: Text(
-          nuevoEstado == 'finalizada'
-              ? 'Al finalizar la jornada, todo el stock remanente que no se utilizó será liberado automáticamente y devuelto al inventario disponible del CDI.'
-              : '¿Desea cambiar el estado a "$nuevoEstado"?',
-        ),
+        title: Text(titulo),
+        content: Text(mensaje),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancelar')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: nuevoEstado == 'finalizada' ? Colors.orange.shade800 : _primary,
+              backgroundColor: nuevoEstado == 'en_recepcion' ? Colors.orange.shade800 : _primary,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -193,6 +203,8 @@ class _GestionarJornadasDialogState extends State<GestionarJornadasDialog> {
                   _buildFilterChip('Activas', 'activa', color: Colors.blue),
                   const SizedBox(width: 8),
                   _buildFilterChip('Planificadas', 'planificada', color: Colors.amber),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('En Recepción', 'en_recepcion', color: Colors.deepOrange),
                   const SizedBox(width: 8),
                   _buildFilterChip('Finalizadas', 'finalizada', color: Colors.green),
                   const Spacer(),
@@ -524,7 +536,19 @@ class _GestionarJornadasDialogState extends State<GestionarJornadasDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    if (estado != 'finalizada' && estado != 'cancelada') ...[
+                    if (estado == 'planificada') ...[
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                        label: const Text('Iniciar Jornada', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        onPressed: () => _cambiarEstado(idOp, 'activa'),
+                      ),
+                    ] else if (estado == 'activa') ...[
                       // Botón Activar / Seleccionar para trabajar
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
@@ -550,18 +574,58 @@ class _GestionarJornadasDialogState extends State<GestionarJornadasDialog> {
                       ),
                       const SizedBox(width: 8),
 
-                      // Finalizar Jornada (libera stock remanente)
+                      // Cerrar Campo y Pasar a Mesa de Recepción
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.orange.shade800,
-                          side: BorderSide(color: Colors.orange.shade400),
+                          foregroundColor: Colors.deepOrange.shade800,
+                          side: BorderSide(color: Colors.deepOrange.shade400),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
-                        icon: const Icon(Icons.flag_rounded, size: 16),
-                        label: const Text('Finalizar y Liberar Stock', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        onPressed: () => _cambiarEstado(idOp, 'finalizada'),
+                        icon: const Icon(Icons.assignment_return_rounded, size: 16),
+                        label: const Text('Cerrar Campo (Pasar a Recepción)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        onPressed: () => _cambiarEstado(idOp, 'en_recepcion'),
                       ),
+                    ] else if (estado == 'en_recepcion') ...[
+                      // Botón principal de recepción física y conciliación
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.deepOrange.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        icon: const Icon(Icons.fact_check_rounded, size: 18),
+                        label: const Text(
+                          'Verificar Retorno Físico y Conciliar',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        ),
+                        onPressed: () async {
+                          final ok = await ActaRecepcionJornadaDialog.show(context, jornada: j);
+                          if (ok == true) _cargarJornadas();
+                        },
+                      ),
+                    ] else if (estado == 'finalizada') ...[
+                      if (j['acta_retorno_numero'] != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.green.shade300),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.verified_rounded, size: 15, color: Colors.green.shade800),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Acta: ${j['acta_retorno_numero']}',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green.shade900),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ],
                 ),
@@ -586,6 +650,11 @@ class _GestionarJornadasDialogState extends State<GestionarJornadasDialog> {
       case 'planificada':
         bg = Colors.amber.shade50;
         fg = Colors.amber.shade900;
+        break;
+      case 'en_recepcion':
+        bg = Colors.deepOrange.shade50;
+        fg = Colors.deepOrange.shade800;
+        label = 'EN RECEPCIÓN';
         break;
       case 'finalizada':
         bg = Colors.green.shade50;

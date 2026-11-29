@@ -49,6 +49,30 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.INTEGER,
             allowNull: false,
             defaultValue: 0
+        },
+        cantidad_devuelta_buena: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            defaultValue: 0
+        },
+        cantidad_descarte: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            defaultValue: 0
+        },
+        cantidad_faltante: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            defaultValue: 0
+        },
+        estado_equipo: {
+            type: DataTypes.STRING(50),
+            allowNull: true,
+            defaultValue: 'no_aplica'
+        },
+        observaciones_retorno: {
+            type: DataTypes.TEXT,
+            allowNull: true
         }
     }, {
         sequelize,

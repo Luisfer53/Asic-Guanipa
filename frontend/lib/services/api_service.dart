@@ -1402,6 +1402,34 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> conciliarRetornoJornada({
+    required int idOperativo,
+    required List<Map<String, dynamic>> items,
+    String? observacionesGenerales,
+    String? metodoDisposicionDescartes,
+  }) async {
+    final token = await getToken();
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/atenciones/operativos/$idOperativo/conciliar-retorno'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: json.encode({
+          'items': items,
+          if (observacionesGenerales != null && observacionesGenerales.isNotEmpty)
+            'observaciones_generales': observacionesGenerales,
+          if (metodoDisposicionDescartes != null && metodoDisposicionDescartes.isNotEmpty)
+            'metodo_disposicion_descartes': metodoDisposicionDescartes,
+        }),
+      );
+      return json.decode(response.body);
+    } catch (e) {
+      return {'success': false, 'message': 'Error de conexión: $e'};
+    }
+  }
+
   Future<Map<String, dynamic>> actualizarOperativo({
     required int id,
     String? nombreOperativo,

@@ -67,6 +67,26 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.STRING(50),
             allowNull: false,
             defaultValue: 'planificada'
+        },
+        fecha_retorno: {
+            type: DataTypes.DATE,
+            allowNull: true
+        },
+        id_usuario_recibe: {
+            type: DataTypes.INTEGER,
+            allowNull: true
+        },
+        nombre_usuario_recibe: {
+            type: DataTypes.STRING(150),
+            allowNull: true
+        },
+        acta_retorno_numero: {
+            type: DataTypes.STRING(50),
+            allowNull: true
+        },
+        observaciones_retorno: {
+            type: DataTypes.TEXT,
+            allowNull: true
         }
     }, {
         sequelize,
