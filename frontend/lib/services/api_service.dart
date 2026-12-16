@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:asis_guanipa_frontend/storage/jwt_token.dart';
+import 'package:asis_guanipa_frontend/services/offline_sync_service.dart';
 import 'package:http/http.dart' as http;
 import '../response/login_response.dart';
 import '../response/profile_response.dart';
@@ -966,37 +967,64 @@ class ApiService {
     String? cedula,
   }) async {
     final token = await getToken();
+    final payload = <String, dynamic>{
+      'persona': Map<String, dynamic>.from(paciente),
+      'atencion': Map<String, dynamic>.from(atencion),
+      'paciente_clinico': <String, dynamic>{
+        'peso': paciente['peso'],
+        'tipo_sangre': paciente['tipo_sangre'],
+        'alergias': paciente['alergias'],
+        'enfermedades_cronicas': paciente['enfermedades_cronicas'],
+        'vacunas': paciente['vacunas'],
+        'discapacidad': paciente['discapacidad'],
+        'antecedentes_familiares': paciente['antecedentes_familiares'],
+      },
+      'consumos': consumos,
+      if (vacunaciones != null) 'vacunaciones': vacunaciones,
+    };
+
+    if (cedula != null && cedula.isNotEmpty) {
+      (payload['persona'] as Map<String, dynamic>)['cedula_identidad'] = cedula;
+    }
+
     try {
-      final payload = <String, dynamic>{
-        'persona': Map<String, dynamic>.from(paciente),
-        'atencion': Map<String, dynamic>.from(atencion),
-        'paciente_clinico': <String, dynamic>{
-          'peso': paciente['peso'],
-          'tipo_sangre': paciente['tipo_sangre'],
-          'alergias': paciente['alergias'],
-          'enfermedades_cronicas': paciente['enfermedades_cronicas'],
-          'vacunas': paciente['vacunas'],
-          'discapacidad': paciente['discapacidad'],
-          'antecedentes_familiares': paciente['antecedentes_familiares'],
-        },
-        'consumos': consumos,
-        if (vacunaciones != null) 'vacunaciones': vacunaciones,
-      };
-
-      if (cedula != null && cedula.isNotEmpty) {
-        (payload['persona'] as Map<String, dynamic>)['cedula_identidad'] = cedula;
-      }
-
-      final response = await http.post(
-        Uri.parse('$baseUrl/atenciones/registrar-completo'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: json.encode(payload),
-      );
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/atenciones/registrar-completo'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: json.encode(payload),
+          )
+          .timeout(const Duration(seconds: 12));
       return json.decode(response.body);
     } catch (e) {
+      if (!kIsWeb) {
+        final nombre = '${paciente['nombre1'] ?? paciente['nombre'] ?? 'Paciente'} ${paciente['apellido1'] ?? paciente['apellido'] ?? ''}'.trim();
+        await OfflineSyncService.enqueue(
+          tipo: 'registrar_atencion',
+          method: 'POST',
+          endpoint: '/atenciones/registrar-completo',
+          payload: payload,
+          descripcion: 'Atención/Vacunación: $nombre${cedula != null && cedula.isNotEmpty ? ' ($cedula)' : ''}',
+        );
+
+        final idOp = (atencion['id_operativo'] as num?)?.toInt();
+        if (idOp != null && vacunaciones != null && vacunaciones.isNotEmpty) {
+          final loteIds = vacunaciones
+              .map((v) => (v['id_lote_insumo'] as num?)?.toInt())
+              .whereType<int>()
+              .toList();
+          await OfflineSyncService.descontarStockJornadaLocal(idOp, loteIds);
+        }
+
+        return {
+          'success': true,
+          'offline': true,
+          'message': 'Sin conexión: Atención guardada localmente. Se sincronizará automáticamente al recuperar internet.',
+        };
+      }
       return {'success': false, 'message': 'Error de conexión: $e'};
     }
   }
@@ -1306,18 +1334,32 @@ class ApiService {
       final uri = Uri.parse('$baseUrl/atenciones/operativos').replace(
         queryParameters: queryParams.isNotEmpty ? queryParams : null,
       );
-      final response = await http.get(
-        uri,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-      );
+      final response = await http
+          .get(
+            uri,
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+          )
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
-        return json.decode(response.body);
+        final decoded = json.decode(response.body);
+        if (!kIsWeb && decoded is Map && decoded['success'] == true) {
+          await OfflineSyncService.saveCache(OfflineSyncService.cacheOperativosKey, decoded);
+        }
+        return decoded;
       }
       return {'success': false, 'message': 'Error al obtener jornadas/operativos'};
     } catch (e) {
+      if (!kIsWeb) {
+        final cached = await OfflineSyncService.readCache(OfflineSyncService.cacheOperativosKey);
+        if (cached is Map<String, dynamic>) {
+          return cached;
+        } else if (cached is Map) {
+          return Map<String, dynamic>.from(cached);
+        }
+      }
       return {'success': false, 'message': 'Error de conexión: $e'};
     }
   }
@@ -1409,23 +1451,42 @@ class ApiService {
     String? metodoDisposicionDescartes,
   }) async {
     final token = await getToken();
+    final payload = {
+      'items': items,
+      if (observacionesGenerales != null && observacionesGenerales.isNotEmpty)
+        'observaciones_generales': observacionesGenerales,
+      if (metodoDisposicionDescartes != null && metodoDisposicionDescartes.isNotEmpty)
+        'metodo_disposicion_descartes': metodoDisposicionDescartes,
+    };
+
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl/atenciones/operativos/$idOperativo/conciliar-retorno'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          'items': items,
-          if (observacionesGenerales != null && observacionesGenerales.isNotEmpty)
-            'observaciones_generales': observacionesGenerales,
-          if (metodoDisposicionDescartes != null && metodoDisposicionDescartes.isNotEmpty)
-            'metodo_disposicion_descartes': metodoDisposicionDescartes,
-        }),
-      );
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/atenciones/operativos/$idOperativo/conciliar-retorno'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+            },
+            body: json.encode(payload),
+          )
+          .timeout(const Duration(seconds: 12));
       return json.decode(response.body);
     } catch (e) {
+      if (!kIsWeb) {
+        await OfflineSyncService.enqueue(
+          tipo: 'conciliar_jornada',
+          method: 'POST',
+          endpoint: '/atenciones/operativos/$idOperativo/conciliar-retorno',
+          payload: payload,
+          descripcion: 'Conciliación física de Jornada #$idOperativo',
+        );
+        return {
+          'success': true,
+          'offline': true,
+          'data': {'acta_retorno_numero': 'PENDIENTE-SYNC'},
+          'message': 'Sin conexión: Acta de recepción guardada localmente. Se sincronizará al recuperar internet.',
+        };
+      }
       return {'success': false, 'message': 'Error de conexión: $e'};
     }
   }
