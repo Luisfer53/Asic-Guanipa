@@ -112,8 +112,14 @@ class _CarnetVacunacionDialogState extends State<CarnetVacunacionDialog> {
       if (atencion['vacunaciones'] != null && (atencion['vacunaciones'] as List).isNotEmpty) {
         for (final vac in atencion['vacunaciones']) {
           final articulo = vac['lote']?['articulo'];
-          final nombreVacuna = articulo?['nombre_articulo'] ?? 'Biológico PAI';
-          final loteNum = vac['lote']?['numero_lote'] ?? 'S/L';
+          final nombreVacuna = articulo?['nombre_articulo'] ??
+              vac['esquema']?['vacuna']?['nombre_vacuna'] ??
+              vac['nombre_vacuna_libre'] ??
+              'Biológico PAI';
+          final loteNum = vac['lote']?['numero_lote'] ??
+              (vac['fuente_registro'] == 'historico' ? 'Histórico' : 'S/L');
+          final fechaVac = vac['fecha_aplicacion'] ?? fechaVisita;
+          final centroVac = vac['establecimiento_origen'] ?? centroNombre;
           // Usar numero_dosis del esquema, o dosis_aplicada del registro, o fallback
           String numDosis = 'Dosis Única';
           if (vac['esquema']?['numero_dosis'] != null) {
@@ -122,10 +128,10 @@ class _CarnetVacunacionDialogState extends State<CarnetVacunacionDialog> {
             numDosis = vac['dosis_aplicada'].toString();
           }
           vacunas.add({
-            'vacuna': nombreVacuna, 'dosis': numDosis, 'fecha': fechaVisita,
+            'vacuna': nombreVacuna, 'dosis': numDosis, 'fecha': fechaVac,
             'lote': loteNum, 'via': vac['via_administracion'] ?? via ?? 'Intramuscular',
             'sitio': vac['sitio_administracion'] ?? sitio ?? 'Deltoides',
-            'centro': centroNombre, 'modalidad': vac['modalidad'] ?? modalidad,
+            'centro': centroVac, 'modalidad': vac['modalidad'] ?? modalidad,
             'intervalo_dias': vac['esquema']?['intervalo_dias_previo'],
           });
         }

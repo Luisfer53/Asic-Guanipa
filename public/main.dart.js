@@ -59457,58 +59457,66 @@ break
 case 5:return A.z(null,r)
 case 1:return A.y(p.at(-1),r)}})
 return A.A($async$xM,r)},
-YU(){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3=null,a4="via_administracion",a5="sitio_administracion",a6="modalidad",a7="vacunaciones",a8="lote",a9="articulo",b0="nombre_articulo",b1="numero_lote",b2="esquema",b3="numero_dosis",b4="dosis_aplicada",b5="Intramuscular",b6="Deltoides",b7="consumos",b8=A.a([],t.e)
+YU(){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5=null,a6="via_administracion",a7="sitio_administracion",a8="modalidad",a9="vacunaciones",b0="lote",b1="articulo",b2="nombre_articulo",b3="esquema",b4="numero_lote",b5="numero_dosis",b6="dosis_aplicada",b7="Intramuscular",b8="Deltoides",b9="consumos",c0=A.a([],t.e)
 for(s=J.b9(this.r),r=t.j,q=t.N,p=t.z;s.u();){o=s.gR(s)
 n=J.a0(o)
 m=n.h(o,"fecha_visita")
 if(m==null)m=n.h(o,"createdAt")
 l=n.h(o,"centro")
-k=l==null?a3:J.n(l,"nombre_centro")
+k=l==null?a5:J.n(l,"nombre_centro")
 if(k==null)k="CDI Dr. Pedro Urbina"
-j=n.h(o,a4)
-i=n.h(o,a5)
-h=n.h(o,a6)
+j=n.h(o,a6)
+i=n.h(o,a7)
+h=n.h(o,a8)
 if(h==null)h="Intramural"
-if(n.h(o,a7)!=null&&J.cY(r.a(n.h(o,a7))))for(n=J.b9(n.h(o,a7));n.u();){g=n.gR(n)
+if(n.h(o,a9)!=null&&J.cY(r.a(n.h(o,a9))))for(n=J.b9(n.h(o,a9));n.u();){g=n.gR(n)
 l=J.a0(g)
-f=l.h(g,a8)
-e=f==null?a3:J.n(f,a9)
-d=e==null?a3:J.n(e,b0)
+f=l.h(g,b0)
+e=f==null?a5:J.n(f,b1)
+f=e==null?a5:J.n(e,b2)
+if(f==null){f=l.h(g,b3)
+if(f==null)f=a5
+else{f=J.n(f,"vacuna")
+f=f==null?a5:J.n(f,"nombre_vacuna")}}d=f==null?l.h(g,"nombre_vacuna_libre"):f
 if(d==null)d="Biol\xf3gico PAI"
-f=l.h(g,a8)
-c=f==null?a3:J.n(f,b1)
-if(c==null)c="S/L"
-f=l.h(g,b2)
-if((f==null?a3:J.n(f,b3))!=null)b="Dosis "+A.e(J.n(l.h(g,b2),b3))
-else b=l.h(g,b4)!=null&&J.av(l.h(g,b4)).length!==0?J.av(l.h(g,b4)):"Dosis \xdanica"
-f=l.h(g,a4)
+f=l.h(g,b0)
+c=f==null?a5:J.n(f,b4)
+if(c==null)c=J.c(l.h(g,"fuente_registro"),"historico")?"Hist\xf3rico":"S/L"
+b=l.h(g,"fecha_aplicacion")
+if(b==null)b=m
+a=l.h(g,"establecimiento_origen")
+if(a==null)a=k
+f=l.h(g,b3)
+if((f==null?a5:J.n(f,b5))!=null)a0="Dosis "+A.e(J.n(l.h(g,b3),b5))
+else a0=l.h(g,b6)!=null&&J.av(l.h(g,b6)).length!==0?J.av(l.h(g,b6)):"Dosis \xdanica"
+f=l.h(g,a6)
 if(f==null)f=j
-if(f==null)f=b5
-a=l.h(g,a5)
-if(a==null)a=i
-if(a==null)a=b6
-a0=l.h(g,a6)
-if(a0==null)a0=h
-l=l.h(g,b2)
-b8.push(A.a_(["vacuna",d,"dosis",b,"fecha",m,"lote",c,"via",f,"sitio",a,"centro",k,"modalidad",a0,"intervalo_dias",l==null?a3:J.n(l,"intervalo_dias_previo")],q,p))}else if(J.c(n.h(o,"tipo_atencion"),"inmunizacion"))if(n.h(o,b7)!=null&&J.cY(r.a(n.h(o,b7)))){a1=J.n(n.h(o,b7),0)
-n=J.a0(a1)
-l=n.h(a1,a8)
-a2=a3
-if(!(l==null)){l=J.n(l,a9)
+if(f==null)f=b7
+a1=l.h(g,a7)
+if(a1==null)a1=i
+if(a1==null)a1=b8
+a2=l.h(g,a8)
+if(a2==null)a2=h
+l=l.h(g,b3)
+c0.push(A.a_(["vacuna",d,"dosis",a0,"fecha",b,"lote",c,"via",f,"sitio",a1,"centro",a,"modalidad",a2,"intervalo_dias",l==null?a5:J.n(l,"intervalo_dias_previo")],q,p))}else if(J.c(n.h(o,"tipo_atencion"),"inmunizacion"))if(n.h(o,b9)!=null&&J.cY(r.a(n.h(o,b9)))){a3=J.n(n.h(o,b9),0)
+n=J.a0(a3)
+l=n.h(a3,b0)
+a4=a5
+if(!(l==null)){l=J.n(l,b1)
 if(!(l==null)){l=J.n(l,"tipo")
-l=l==null?a3:J.av(l).toLowerCase()
-a2=l}}l=!0
-if(a2!=null)if(!A.tT(a2,"biol",0))if(!A.tT(a2,"vacun",0))l=A.tT(a2,"insumo",0)
-if(l){l=n.h(a1,a8)
-if(l==null)d=a3
-else{l=J.n(l,a9)
-l=l==null?a3:J.n(l,b0)
+l=l==null?a5:J.av(l).toLowerCase()
+a4=l}}l=!0
+if(a4!=null)if(!A.tT(a4,"biol",0))if(!A.tT(a4,"vacun",0))l=A.tT(a4,"insumo",0)
+if(l){l=n.h(a3,b0)
+if(l==null)d=a5
+else{l=J.n(l,b1)
+l=l==null?a5:J.n(l,b2)
 d=l}if(d==null)d="Inmunizaci\xf3n / Biol\xf3gico"
-n=n.h(a1,a8)
-c=n==null?a3:J.n(n,b1)
+n=n.h(a3,b0)
+c=n==null?a5:J.n(n,b4)
 if(c==null)c="S/L"
-n=j==null?b5:j
-b8.push(A.a_(["vacuna",d,"dosis","Dosis \xdanica","fecha",m,"lote",c,"via",n,"sitio",i==null?b6:i,"centro",k,"modalidad",h],q,p))}}}return b8},
+n=j==null?b7:j
+c0.push(A.a_(["vacuna",d,"dosis","Dosis \xdanica","fecha",m,"lote",c,"via",n,"sitio",i==null?b8:i,"centro",k,"modalidad",h],q,p))}}}return c0},
 Ze(a,b){var s,r,q,p=A.bH("[^0-9A-Z]",!0,!1),o=A.bP(a.toUpperCase(),p,"")
 p=A.bH("^\\d+$",!0,!1)
 for(s=new A.fl("CDI-PEDRO-URBINA|"+(p.b.test(o)?"V"+o:o)+"|"+b+"|PAI-MPPS-2026"),r=t.Hz,s=new A.c1(s,s.gD(0),r.i("c1<X.E>")),r=r.i("X.E"),q=5381;s.u();){p=s.d
