@@ -182,15 +182,17 @@ class _CargarCarnetHistoricoDialogState
       initialDate: DateTime.now(),
       firstDate: DateTime(1990),
       lastDate: DateTime.now(),
-      locale: const Locale('es', 'VE'),
       helpText: 'Fecha de aplicación de la vacuna',
       cancelText: 'Cancelar',
       confirmText: 'Confirmar',
     );
     if (picked != null) {
       setState(() {
-        _vacunas[index].fechaAplicacion =
+        final iso =
             '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        _vacunas[index].fechaAplicacion = iso;
+        _vacunas[index].fechaController.text =
+            '${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}';
       });
     }
   }
@@ -446,33 +448,32 @@ class _CargarCarnetHistoricoDialogState
 
                 // Fecha de aplicación
                 Expanded(
-                  child: InkWell(
-                    onTap: () => _seleccionarFecha(index),
-                    borderRadius: BorderRadius.circular(4),
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: 'Fecha de Aplicación *',
-                        prefixIcon: const Icon(Icons.calendar_today_outlined),
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                        suffixIcon: v.fechaAplicacion != null
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 16),
-                                onPressed: () => setState(
-                                    () => v.fechaAplicacion = null),
-                              )
-                            : null,
-                      ),
-                      child: Text(
-                        v.fechaAplicacion ?? 'Seleccionar...',
-                        style: TextStyle(
-                          color: v.fechaAplicacion != null
-                              ? Colors.black87
-                              : _grey,
-                          fontSize: 14,
-                        ),
+                  child: TextFormField(
+                    controller: v.fechaController,
+                    keyboardType: TextInputType.datetime,
+                    decoration: InputDecoration(
+                      labelText: 'Fecha de Aplicación *',
+                      hintText: 'DD/MM/AAAA',
+                      prefixIcon: const Icon(Icons.calendar_today_outlined),
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.date_range_rounded, size: 18),
+                        tooltip: 'Elegir en calendario',
+                        onPressed: () => _seleccionarFecha(index),
                       ),
                     ),
+                    onChanged: (val) {
+                      final trimmed = val.trim();
+                      if (RegExp(r'^\d{2}/\d{2}/\d{4}$').hasMatch(trimmed)) {
+                        final parts = trimmed.split('/');
+                        v.fechaAplicacion = '${parts[2]}-${parts[1]}-${parts[0]}';
+                      } else if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(trimmed)) {
+                        v.fechaAplicacion = trimmed;
+                      } else {
+                        v.fechaAplicacion = null;
+                      }
+                    },
                   ),
                 ),
               ],
@@ -526,6 +527,7 @@ class _VacunaHistoricaEntry {
   String? nombreVacuna;
   String? dosis;
   String? fechaAplicacion;
+  final TextEditingController fechaController = TextEditingController();
   final TextEditingController nombreLibre = TextEditingController();
   final TextEditingController establecimiento = TextEditingController();
   final TextEditingController observaciones = TextEditingController();
