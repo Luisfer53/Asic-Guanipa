@@ -14,6 +14,7 @@ import 'nominal_register/carnet_vacunacion_dialog.dart';
 import 'nominal_register/constancia_atencion_dialog.dart';
 import 'nominal_register/crear_jornada_dialog.dart';
 import 'nominal_register/gestionar_jornadas_dialog.dart';
+import 'nominal_register/cargar_carnet_historico_dialog.dart';
 
 class _InsumoItem {
   Map<String, dynamic>? lote;
@@ -1303,6 +1304,31 @@ class _JornadaDiariaScreenState extends State<JornadaDiariaScreen> {
                         jornadaActivaActual: _jornadaActiva,
                         onSeleccionarJornadaActiva: _onSeleccionarJornada,
                       );
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6A1B9A),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  icon: const Icon(Icons.history_edu_rounded, size: 16),
+                  label: const Text('Cargar Carnet Histórico', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  onPressed: () async {
+                    if (_selectedPaciente == null) {
+                      _showError('Primero busca o selecciona un paciente para cargarle su carnet histórico.');
+                      return;
+                    }
+                    final ok = await CargarCarnetHistoricoDialog.show(
+                      context,
+                      idPaciente: _selectedPaciente!.id!,
+                      nombrePaciente: _selectedPaciente!.nombreCompleto,
+                    );
+                    if (ok == true) {
+                      _showSuccess('Carnet histórico cargado correctamente.');
                     }
                   },
                 ),
