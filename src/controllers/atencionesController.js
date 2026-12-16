@@ -1047,6 +1047,15 @@ exports.cargarCarnetHistorico = async (req, res) => {
             }
         }
 
+        if (registradas.length === 0 && errores.length > 0) {
+            await t.rollback();
+            return res.status(400).json({
+                success: false,
+                message: `No se pudo registrar ninguna vacuna: ${errores[0].error}`,
+                data: { registradas, errores }
+            });
+        }
+
         await t.commit();
 
         await logAction(
